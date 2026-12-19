@@ -35,14 +35,22 @@ app.get<{ Querystring: { code?: string; state?: string } }>('/oauth/callback', a
   return reply.type('text/html').send(`<p>Modeer is connected to ${html(user.store.title)}.</p>`)
 })
 
+app.get('/webhooks/zid', async () => ({ ok: true })) // Zid checks the address with a GET when subscribing
+
 app.post('/webhooks/zid', async (req, reply) => {
   if (!same(req.headers.authorization ?? '', basic)) return reply.code(401).send()
   const event = req.headers['webhook-event']
   if (event !== 'abandoned_cart.created') return { ignored: event }
 
-  const cart = req.body as { id: string | number; store_id: string | number } // Zid sends the object at the top level
+  type Cart = { id: string | number; store_id: string | number }
+  const body = req.body as Cart & { payload?: Cart }
+  const cart = body.payload ?? body // shape for this event isn't documented; accept wrapped or top level
   const store = await getStore(String(cart.store_id))
-  if (!store) return reply.code(404).send({ error: 'unknown store' })
+  if (!store) {
+    // shortcut: logs customer contact details, remove once the real payload shape is confirmed
+    req.log.warn({ body: req.body, headers: { ...req.headers, authorization: undefined } }, 'webhook for unknown store')
+    return reply.code(404).send({ error: 'unknown store' })
+  }
 
   // Zid retries deliveries, so claim the cart once.
   const claim = await db.query('insert into cart_messages (cart_id, store_id, status) values ($1, $2, $3) on conflict do nothing', [String(cart.id), store.store_id, 'pending'])
