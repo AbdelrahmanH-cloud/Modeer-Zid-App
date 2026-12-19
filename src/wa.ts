@@ -4,8 +4,8 @@ let sock: ReturnType<typeof makeWASocket> | undefined
 export const wa = { qr: undefined as string | undefined, connected: false }
 
 export async function startWhatsApp() {
-  // shortcut: one number, session saved in ./wa-auth; move to one session per store in the DB for multi-merchant
-  const { state, saveCreds } = await useMultiFileAuthState('wa-auth')
+  // shortcut: one number, session saved in WA_AUTH_DIR (a volume on Railway); move to one session per store in the DB for multi-merchant
+  const { state, saveCreds } = await useMultiFileAuthState(process.env.WA_AUTH_DIR ?? 'wa-auth')
   sock = makeWASocket({ auth: state })
   sock.ev.on('creds.update', saveCreds)
   sock.ev.on('connection.update', ({ connection, qr, lastDisconnect }) => {
