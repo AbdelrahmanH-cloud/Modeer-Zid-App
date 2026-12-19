@@ -1,7 +1,7 @@
 import Fastify from 'fastify'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import QRCode from 'qrcode'
-import { db, getStore, initDb, saveStore } from './db.js'
+import { db, getStoreByUuid, initDb, saveStore } from './db.js'
 import { env } from './env.js'
 import { cartMessage } from './message.js'
 import { sendText, startWhatsApp, wa } from './wa.js'
@@ -30,7 +30,7 @@ app.get<{ Querystring: { code?: string; state?: string } }>('/oauth/callback', a
   const auth = { authorization: t.authorization, manager: t.access_token }
   const { user } = await zidApi(auth, '/managers/account/profile')
   const storeId = String(user.store.id)
-  await saveStore(storeId, t)
+  await saveStore(storeId, user.store.uuid, t)
   await subscribeWebhook(auth, storeId, 'abandoned_cart.created')
   return reply.type('text/html').send(`<p>Modeer is connected to ${html(user.store.title)}.</p>`)
 })
@@ -42,10 +42,8 @@ app.post('/webhooks/zid', async (req, reply) => {
   const event = req.headers['webhook-event']
   if (event !== 'abandoned_cart.created') return { ignored: event }
 
-  type Cart = { id: string | number; store_id: string | number }
-  const body = req.body as Cart & { payload?: Cart }
-  const cart = body.payload ?? body // shape for this event isn't documented; accept wrapped or top level
-  const store = await getStore(String(cart.store_id))
+  const cart = req.body as { id: string; store_id: string } // top level; store_id is the store UUID
+  const store = await getStoreByUuid(cart.store_id)
   if (!store) {
     // shortcut: logs customer contact details, remove once the real payload shape is confirmed
     req.log.warn({ body: req.body, headers: { ...req.headers, authorization: undefined } }, 'webhook for unknown store')

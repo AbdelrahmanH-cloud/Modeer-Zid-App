@@ -16,6 +16,7 @@ export async function initDb() {
       expires_at timestamptz not null,
       updated_at timestamptz not null default now()
     );
+    alter table stores add column if not exists store_uuid text unique;
     create table if not exists cart_messages (
       cart_id text primary key,
       store_id text not null,
@@ -25,20 +26,21 @@ export async function initDb() {
     );`)
 }
 
-export async function saveStore(storeId: string, t: { authorization: string; access_token: string; refresh_token: string; expires_in: number }) {
+export async function saveStore(storeId: string, storeUuid: string, t: { authorization: string; access_token: string; refresh_token: string; expires_in: number }) {
   await db.query(
-    `insert into stores (store_id, authorization_token, manager_token, refresh_token, expires_at)
-     values ($1, $2, $3, $4, now() + make_interval(secs => $5))
-     on conflict (store_id) do update set authorization_token = $2, manager_token = $3,
+    `insert into stores (store_id, store_uuid, authorization_token, manager_token, refresh_token, expires_at)
+     values ($1, $6, $2, $3, $4, now() + make_interval(secs => $5))
+     on conflict (store_id) do update set store_uuid = $6, authorization_token = $2, manager_token = $3,
        refresh_token = $4, expires_at = now() + make_interval(secs => $5), updated_at = now()`,
-    [storeId, t.authorization, t.access_token, t.refresh_token, t.expires_in],
+    [storeId, t.authorization, t.access_token, t.refresh_token, t.expires_in, storeUuid],
   )
 }
 
-export async function getStore(storeId: string): Promise<Store | undefined> {
+// Webhooks identify the store by its UUID, not its number.
+export async function getStoreByUuid(storeUuid: string): Promise<Store | undefined> {
   const { rows } = await db.query(
-    'select store_id, authorization_token as authorization, manager_token as manager from stores where store_id = $1',
-    [storeId],
+    'select store_id, authorization_token as authorization, manager_token as manager from stores where store_uuid = $1',
+    [storeUuid],
   )
   return rows[0]
 }
