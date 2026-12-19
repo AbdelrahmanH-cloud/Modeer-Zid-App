@@ -40,8 +40,7 @@ app.post('/webhooks/zid', async (req, reply) => {
   const event = req.headers['webhook-event']
   if (event !== 'abandoned_cart.created') return { ignored: event }
 
-  const body = req.body as { payload?: Record<string, unknown> } & Record<string, unknown>
-  const cart = (body.payload ?? body) as { id: string | number; store_id: string | number } // real body shape not documented; example shows a payload wrapper
+  const cart = req.body as { id: string | number; store_id: string | number } // Zid sends the object at the top level
   const store = await getStore(String(cart.store_id))
   if (!store) return reply.code(404).send({ error: 'unknown store' })
 
