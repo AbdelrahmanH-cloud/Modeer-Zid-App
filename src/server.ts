@@ -3,8 +3,8 @@ import { randomUUID, timingSafeEqual } from 'node:crypto'
 import QRCode from 'qrcode'
 import { db, getStoreByUuid, initDb, saveStore } from './db.js'
 import { env } from './env.js'
-import { cartMessage } from './message.js'
-import { sendText, startWhatsApp, wa } from './wa.js'
+import { cartImage, cartMessage } from './message.js'
+import { sendMessage, startWhatsApp, wa } from './wa.js'
 import { authorizeUrl, exchangeCode, subscribeWebhook, zidApi } from './zid.js'
 
 const app = Fastify({ logger: true })
@@ -45,8 +45,7 @@ app.post('/webhooks/zid', async (req, reply) => {
   const cart = req.body as { id: string; store_id: string } // top level; store_id is the store UUID
   const store = await getStoreByUuid(cart.store_id)
   if (!store) {
-    // shortcut: logs customer contact details, remove once the real payload shape is confirmed
-    req.log.warn({ body: req.body, headers: { ...req.headers, authorization: undefined } }, 'webhook for unknown store')
+    req.log.warn({ storeUuid: cart.store_id }, 'webhook for unknown store')
     return reply.code(404).send({ error: 'unknown store' })
   }
 
@@ -56,7 +55,7 @@ app.post('/webhooks/zid', async (req, reply) => {
 
   try {
     const { abandoned_cart } = await zidApi(store, `/managers/store/abandoned-carts/${cart.id}`)
-    await sendText(env.TEST_PHONE, cartMessage(abandoned_cart))
+    await sendMessage(env.TEST_PHONE, cartMessage(abandoned_cart), cartImage(abandoned_cart))
     await db.query('update cart_messages set status = $2 where cart_id = $1', [String(cart.id), 'sent'])
   } catch (err) {
     req.log.error(err)

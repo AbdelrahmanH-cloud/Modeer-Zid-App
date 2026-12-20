@@ -20,7 +20,17 @@ export async function startWhatsApp() {
   })
 }
 
-export async function sendText(phone: string, text: string) {
+// Sends the text as the image caption; falls back to text only if the image can't be sent.
+export async function sendMessage(phone: string, text: string, imageUrl?: string) {
   if (!sock || !wa.connected) throw new Error('WhatsApp not connected')
-  await sock.sendMessage(`${phone.replace(/\D/g, '')}@s.whatsapp.net`, { text })
+  const jid = `${phone.replace(/\D/g, '')}@s.whatsapp.net`
+  if (imageUrl) {
+    try {
+      await sock.sendMessage(jid, { image: { url: imageUrl }, caption: text })
+      return
+    } catch (err) {
+      console.warn('Image send failed, sending text only:', err)
+    }
+  }
+  await sock.sendMessage(jid, { text })
 }
