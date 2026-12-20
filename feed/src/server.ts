@@ -58,12 +58,11 @@ app.get<{ Params: { token: string } }>('/feed/:token/test-prices', async (req, r
   const parent = (await allProducts(auth)).find((p) => p.variants?.length)
   if (!parent) return { error: 'no product with variants' }
   try {
-    const out = []
-    for (const v of parent.variants!) {
-      const r = await zidApi(auth, `/products/${v.id}/`, { method: 'PATCH', body: JSON.stringify({ price: 50 }) })
-      out.push({ id: v.id, price: r.price, keys: Object.keys(r).slice(0, 5) })
-    }
-    return { route: 'PATCH /products/{variant}/', out }
+    const r = await zidApi(auth, `/products/${parent.id}/variants/`, {
+      method: 'POST',
+      body: JSON.stringify({ variants: parent.variants!.map((v) => ({ id: v.id, price: 50 })) }),
+    })
+    return { sent: parent.variants!.length, saved: r.variants?.map((v: { id: string; price: number }) => ({ id: v.id, price: v.price })) }
   } catch (e) {
     return { error: String(e) }
   }
