@@ -17,7 +17,7 @@ export type Product = {
   brand?: { name?: I18n } | null
   categories?: { name?: I18n }[]
   images?: { image?: { full_size?: string; large?: string } }[]
-  attributes?: { slug?: string; value?: string }[]
+  attributes?: { slug?: string; value?: I18n }[]
   variants?: Partial<Product>[]
 }
 export type Lang = 'ar' | 'en'
@@ -31,10 +31,10 @@ const money = (n: number, cur: string) => `${n.toFixed(2)} ${cur}`
 // Zid returns Arabic slugs unencoded; Google expects a percent-encoded URL. decode first so already-encoded links aren't encoded twice.
 const url = (u: string) => encodeURI(decodeURI(u))
 
-const attr = (p: Product, re: RegExp) => p.attributes?.find((a) => re.test(a.slug ?? ''))?.value
+const attr = (p: Product, re: RegExp, lang: Lang) => pick(p.attributes?.find((a) => re.test(a.slug ?? ''))?.value, lang) || undefined
 
 // One Google item per variant, grouped by the parent id; a variant without its own images or text uses the parent's.
-// Variant shape checked on the storefront (same keys as a product, plus attributes[] with slug and value).
+// Variant shape checked against the live Zid API: same keys as a product, name and attributes[].value are {ar, en}.
 export const expand = (p: Product): (Product & { group?: string })[] =>
   p.variants?.length ? p.variants.map((v) => ({ ...p, ...v, images: v.images?.length ? v.images : p.images, description: p.description, variants: undefined, group: p.id }) as Product & { group?: string }) : [p]
 
@@ -58,8 +58,8 @@ export function feedItem(p: Product & { group?: string }, lang: Lang, storeName:
     p.barcode ? tag('gtin', p.barcode) : tag('identifier_exists', 'no'),
     tag('mpn', p.barcode ? undefined : p.sku ?? undefined),
     tag('product_type', pick(p.categories?.[0]?.name, lang)),
-    tag('color', attr(p, /colou?r|لون/i)),
-    tag('size', attr(p, /size|مقاس|حجم/i)),
+    tag('color', attr(p, /colou?r|لون/i, lang)),
+    tag('size', attr(p, /size|مقاس|حجم/i, lang)),
     tag('condition', 'new'),
     '</item>',
   ].join('')

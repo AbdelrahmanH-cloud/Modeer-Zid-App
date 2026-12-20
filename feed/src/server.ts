@@ -50,17 +50,5 @@ app.get<{ Params: { token: string; lang: string } }>('/feed/:token/:lang', async
   return reply.type('application/xml; charset=utf-8').send(hit.xml)
 })
 
-// shortcut: temporary, shows how the Zid API returns variants (no customer data); remove once variants are confirmed
-app.get<{ Params: { token: string } }>('/feed/:token/debug.json', async (req, reply) => {
-  const store = await storeByToken(req.params.token)
-  if (!store) return reply.code(404).send()
-  const products = await allProducts({ storeId: store.store_id, authorization: store.authorization, manager: store.manager })
-  return products.map((p) => ({
-    id: p.id,
-    price: p.price,
-    variants: p.variants?.map((v) => ({ id: v.id, price: v.price, quantity: v.quantity, name: v.name, attributes: v.attributes })),
-  }))
-})
-
 await initDb()
 await app.listen({ host: '0.0.0.0', port: env.PORT })

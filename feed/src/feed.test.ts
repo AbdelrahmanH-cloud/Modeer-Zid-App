@@ -57,7 +57,8 @@ test('splits variants into grouped items with color and size, parent images as f
     name: 'Tshirt',
     price: 0,
     variants: [
-      { id: 'v1', name: 'Tshirt - لون احمر - لارج', price: 50, quantity: 3, attributes: [{ slug: 'color', value: 'احمر' }, { slug: 'size', value: 'لارج' }] },
+      // Shapes as the live Zid API returns them
+      { id: 'v1', name: { ar: 'Tshirt - لون احمر - لارج' }, price: 50, quantity: 3, attributes: [{ slug: 'color', value: { ar: 'احمر' } }, { slug: 'size', value: { ar: 'لارج' } }] },
       { id: 'v2', name: 'Tshirt - free', price: 0, quantity: 3 },
     ],
   }
