@@ -49,3 +49,20 @@ test('skips drafts and unpublished products', () => {
   const xml = feedXml([{ ...base, is_draft: true }, { ...base, id: 'p2', is_published: false }], 'ar', 'S', 'x')
   assert.ok(!xml.includes('<item>'))
 })
+
+test('splits variants into grouped items with color and size, parent images as fallback, skips zero price', () => {
+  const parent: Product = {
+    ...base,
+    id: 'tee',
+    name: 'Tshirt',
+    price: 0,
+    variants: [
+      { id: 'v1', name: 'Tshirt - لون احمر - لارج', price: 50, quantity: 3, attributes: [{ slug: 'color', value: 'احمر' }, { slug: 'size', value: 'لارج' }] },
+      { id: 'v2', name: 'Tshirt - free', price: 0, quantity: 3 },
+    ],
+  }
+  const xml = feedXml([parent], 'ar', 'S', 'x')
+  assert.equal(xml.match(/<item>/g)?.length, 1)
+  for (const part of ['<g:id>v1</g:id>', '<g:item_group_id>tee</g:item_group_id>', '<g:title>Tshirt - لون احمر - لارج</g:title>', '<g:color>احمر</g:color>', '<g:size>لارج</g:size>', '<g:image_link>https://img/1</g:image_link>', '<g:price>50.00 SAR</g:price>'])
+    assert.ok(xml.includes(part), part)
+})

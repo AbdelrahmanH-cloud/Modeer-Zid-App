@@ -17,6 +17,8 @@ export type Product = {
   brand?: { name?: I18n } | null
   categories?: { name?: I18n }[]
   images?: { image?: { full_size?: string; large?: string } }[]
+  attributes?: { slug?: string; value?: string }[]
+  variants?: Partial<Product>[]
 }
 export type Lang = 'ar' | 'en'
 
@@ -29,14 +31,21 @@ const money = (n: number, cur: string) => `${n.toFixed(2)} ${cur}`
 // Zid returns Arabic slugs unencoded; Google expects a percent-encoded URL. decode first so already-encoded links aren't encoded twice.
 const url = (u: string) => encodeURI(decodeURI(u))
 
-// shortcut: a product with variants becomes one item from the parent's fields; split per variant once the real variant payload is seen on a dev store
-export function feedItem(p: Product, lang: Lang, storeName: string) {
+const attr = (p: Product, re: RegExp) => p.attributes?.find((a) => re.test(a.slug ?? ''))?.value
+
+// One Google item per variant, grouped by the parent id; a variant without its own images or text uses the parent's.
+// Variant shape checked on the storefront (same keys as a product, plus attributes[] with slug and value).
+export const expand = (p: Product): (Product & { group?: string })[] =>
+  p.variants?.length ? p.variants.map((v) => ({ ...p, ...v, images: v.images?.length ? v.images : p.images, description: p.description, variants: undefined, group: p.id }) as Product & { group?: string }) : [p]
+
+export function feedItem(p: Product & { group?: string }, lang: Lang, storeName: string) {
   const title = pick(p.name, lang)
   const images = (p.images ?? []).map((i) => i.image?.full_size || i.image?.large).filter((u): u is string => !!u)
   const onSale = p.sale_price != null && p.sale_price < p.price
   return [
     '<item>',
     tag('id', p.id),
+    tag('item_group_id', p.group),
     tag('title', title.slice(0, 150)),
     tag('description', (text(pick(p.description, lang)) || text(pick(p.short_description, lang)) || title).slice(0, 5000)),
     tag('link', url(p.html_url)),
@@ -49,12 +58,19 @@ export function feedItem(p: Product, lang: Lang, storeName: string) {
     p.barcode ? tag('gtin', p.barcode) : tag('identifier_exists', 'no'),
     tag('mpn', p.barcode ? undefined : p.sku ?? undefined),
     tag('product_type', pick(p.categories?.[0]?.name, lang)),
+    tag('color', attr(p, /colou?r|لون/i)),
+    tag('size', attr(p, /size|مقاس|حجم/i)),
     tag('condition', 'new'),
     '</item>',
   ].join('')
 }
 
 export function feedXml(products: Product[], lang: Lang, storeName: string, storeUrl: string) {
-  const items = products.filter((p) => p.is_published !== false && !p.is_draft && p.html_url).map((p) => feedItem(p, lang, storeName))
+  // Google disapproves items priced at zero, so they are left out.
+  const items = products
+    .filter((p) => p.is_published !== false && !p.is_draft && p.html_url)
+    .flatMap(expand)
+    .filter((p) => p.price > 0 && !p.is_draft)
+    .map((p) => feedItem(p, lang, storeName))
   return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${esc(storeName)}</title><link>${esc(storeUrl)}</link><description>${esc(storeName)}</description>${items.join('\n')}</channel></rss>`
 }
