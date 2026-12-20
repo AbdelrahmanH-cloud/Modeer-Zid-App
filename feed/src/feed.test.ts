@@ -30,6 +30,9 @@ test('maps a product to Google fields', () => {
     '<g:identifier_exists>no</g:identifier_exists>',
     '<g:mpn>S1</g:mpn>',
   ]) assert.ok(xml.includes(part), part)
+  const link = 'https://s.zid.store/products/%D9%83%D8%A7%D9%85'
+  assert.ok(feedXml([{ ...base, html_url: 'https://s.zid.store/products/كام' }], 'ar', 'S', 'x').includes(`<g:link>${link}</g:link>`))
+  assert.ok(feedXml([{ ...base, html_url: link }], 'ar', 'S', 'x').includes(`<g:link>${link}</g:link>`)) // not double-encoded
   assert.match(xml, /<g:description>وصف &#38; تفاصيل<\/g:description>/) // HTML stripped, text escaped
 })
 

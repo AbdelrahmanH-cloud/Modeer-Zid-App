@@ -26,6 +26,8 @@ const text = (s: string) => s.replace(/<[^>]*>/g, ' ').replace(/&(amp|lt|gt|quot
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const tag = (k: string, v: string | undefined) => (v ? `<g:${k}>${esc(v)}</g:${k}>` : '')
 const money = (n: number, cur: string) => `${n.toFixed(2)} ${cur}`
+// Zid returns Arabic slugs unencoded; Google expects a percent-encoded URL. decode first so already-encoded links aren't encoded twice.
+const url = (u: string) => encodeURI(decodeURI(u))
 
 // shortcut: a product with variants becomes one item from the parent's fields; split per variant once the real variant payload is seen on a dev store
 export function feedItem(p: Product, lang: Lang, storeName: string) {
@@ -37,7 +39,7 @@ export function feedItem(p: Product, lang: Lang, storeName: string) {
     tag('id', p.id),
     tag('title', title.slice(0, 150)),
     tag('description', (text(pick(p.description, lang)) || text(pick(p.short_description, lang)) || title).slice(0, 5000)),
-    tag('link', p.html_url),
+    tag('link', url(p.html_url)),
     tag('image_link', images[0]),
     ...images.slice(1, 11).map((u) => tag('additional_image_link', u)),
     tag('availability', p.is_infinite || (p.quantity ?? 0) > 0 ? 'in_stock' : 'out_of_stock'),
