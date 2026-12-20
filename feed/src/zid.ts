@@ -26,11 +26,9 @@ export async function exchangeCode(code: string): Promise<ZidTokens> {
   return res.json()
 }
 
-export async function zidApi(auth: Omit<Auth, 'storeId'> & { storeId?: string }, path: string, init: RequestInit = {}) {
+export async function zidApi(auth: Omit<Auth, 'storeId'> & { storeId?: string }, path: string) {
   const res = await fetch(API + path, {
-    ...init,
     headers: {
-      'Content-Type': 'application/json',
       Authorization: `Bearer ${auth.authorization}`,
       'X-Manager-Token': auth.manager,
       'Access-Token': auth.manager,
@@ -39,7 +37,7 @@ export async function zidApi(auth: Omit<Auth, 'storeId'> & { storeId?: string },
       'Accept-Language': 'all-languages',
     },
   })
-  if (!res.ok) throw new Error(`Zid ${init.method ?? 'GET'} ${path} failed: ${res.status} ${await res.text()}`)
+  if (!res.ok) throw new Error(`Zid GET ${path} failed: ${res.status} ${await res.text()}`)
   return res.json()
 }
 

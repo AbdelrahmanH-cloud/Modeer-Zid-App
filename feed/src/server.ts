@@ -50,23 +50,5 @@ app.get<{ Params: { token: string; lang: string } }>('/feed/:token/:lang', async
   return reply.type('application/xml; charset=utf-8').send(hit.xml)
 })
 
-// shortcut: temporary test of setting variant prices through the API (Zid dashboard saves them as 0); remove with the write scope
-app.get<{ Params: { token: string } }>('/feed/:token/test-prices', async (req, reply) => {
-  const store = await storeByToken(req.params.token)
-  if (!store) return reply.code(404).send()
-  const auth = { storeId: store.store_id, authorization: store.authorization, manager: store.manager }
-  const parent = (await allProducts(auth)).find((p) => p.variants?.length)
-  if (!parent) return { error: 'no product with variants' }
-  try {
-    const r = await zidApi(auth, `/products/${parent.id}/variants/`, {
-      method: 'POST',
-      body: JSON.stringify({ variants: parent.variants!.map((v) => ({ id: v.id, price: 50 })) }),
-    })
-    return { sent: parent.variants!.length, saved: r.variants?.map((v: { id: string; price: number }) => ({ id: v.id, price: v.price })) }
-  } catch (e) {
-    return { error: String(e) }
-  }
-})
-
 await initDb()
 await app.listen({ host: '0.0.0.0', port: env.PORT })
